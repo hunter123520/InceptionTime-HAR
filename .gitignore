@@ -1,7 +1,3 @@
-# Exclude large 3-fold CV model checkpoints (~2.36 GB; evaluation uses y_pred.npy)
-results/cv/**/*.keras
-results/cv/**/*.h5
-
 # Local runtime / scratch artifacts
 __pycache__/
 *.pyc

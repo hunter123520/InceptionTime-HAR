@@ -22,12 +22,10 @@ All experiments operate strictly within the official 21-subject UCI `train` spli
 ├── Inceptiontime_HAR_Results.xlsx         # Spreadsheet summary of the initial 200-epoch baseline runs
 ├── results/
 │   ├── val/                               # Fold-0 validation study (7 sensor combos, figures, summary CSVs, cached checkpoints)
-│   ├── cv/                                # 3-fold × 10-seed CV & branch study (y_pred.npy, history.csv, summary CSVs, figures; .keras/.h5 gitignored)
+│   ├── cv/                                # 3-fold × 10-seed CV & branch study (best_model.keras, y_pred.npy, history.csv, summary CSVs, figures)
 │   └── inception_<sensor_combo>/          # Initial single-seed baseline runs (retained for reference)
 └── README.md
 ```
-
-> **Note:** Individual `.keras` / `.h5` checkpoints under `results/cv/` (~2.36 GB across 310 models) are excluded via `.gitignore` to stay within GitHub repository size limits. All evaluation predictions (`y_pred.npy`), training logs (`history.csv`), figures, and summary tables are tracked so every notebook analysis cell runs directly without retraining.
 
 ---
 
