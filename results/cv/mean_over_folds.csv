@@ -1,0 +1,20 @@
+method,acc,f1,LAYING,SITTING,STANDING,sit_to_stand,stand_to_sit
+A single (3 sensors),0.9163,0.9198,0.9913,0.8224,0.8317,0.1762,0.167
+B single (body_acc+gyro),0.9341,0.936,0.8918,0.8943,0.9308,0.0533,0.0457
+B seed-ensemble,0.9451,0.9458,0.9143,0.9147,0.9415,0.0462,0.038
+Hierarchical A->B,0.9583,0.957,0.9913,0.9312,0.9464,0.0674,0.0523
+Hierarchical A->B (seed-ensembles),0.9654,0.9639,1.0,0.9433,0.9546,0.0567,0.0454
+gravity_branch single,0.9286,0.9278,0.9659,0.79,0.9238,0.1959,0.0717
+gravity_branch seed-ensemble,0.9605,0.9593,0.9987,0.9031,0.9588,0.0924,0.0392
+branch_no_moddrop single,0.9578,0.9569,0.9997,0.9091,0.9467,0.0864,0.053
+branch_no_moddrop seed-ensemble,0.9628,0.9614,1.0,0.919,0.9594,0.0779,0.0406
+branch_aux_head single,0.9537,0.9532,0.9618,0.9271,0.9405,0.0526,0.0493
+branch_aux_head seed-ensemble,0.9604,0.9589,0.9753,0.9382,0.95,0.0437,0.0433
+branch_aux_no_moddrop single,0.9633,0.962,0.9958,0.9339,0.9488,0.0556,0.0469
+branch_aux_no_moddrop seed-ensemble,0.9675,0.9654,1.0,0.9471,0.9529,0.0438,0.0437
+gravity_inception single,0.9515,0.9519,0.9938,0.904,0.9317,0.0934,0.0679
+gravity_inception seed-ensemble,0.9553,0.956,1.0,0.9074,0.9397,0.0912,0.0603
+gravity_inception_moddrop single,0.9285,0.9298,0.9575,0.8615,0.8752,0.1148,0.1087
+gravity_inception_moddrop seed-ensemble,0.9664,0.9642,1.0,0.9555,0.939,0.0401,0.059
+gravity_inception_aux single,0.9597,0.9591,0.9817,0.9247,0.9486,0.059,0.0427
+gravity_inception_aux seed-ensemble,0.9682,0.967,0.9954,0.9358,0.9557,0.0488,0.0385

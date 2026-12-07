@@ -1,0 +1,2 @@
+best_model_train_loss,best_model_val_loss,best_model_train_acc,best_model_val_acc,best_model_learning_rate,best_model_nb_epoch
+6.661776751570869e-06,0.6937869191169739,1.0,0.9548532962799072,0.0005000000237487257,199

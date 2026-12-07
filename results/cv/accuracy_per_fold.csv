@@ -1,0 +1,20 @@
+method,fold 0,fold 1,fold 2,mean,std (folds)
+A single (3 sensors),0.9308,0.9589,0.8591,0.9163,0.0515
+B single (body_acc+gyro),0.9527,0.9439,0.9057,0.9341,0.025
+B seed-ensemble,0.9628,0.9545,0.9179,0.9451,0.0238
+Hierarchical A->B,0.9772,0.9677,0.9299,0.9583,0.025
+Hierarchical A->B (seed-ensembles),0.9872,0.973,0.9361,0.9654,0.0264
+gravity_branch single,0.9451,0.9416,0.8992,0.9286,0.0256
+gravity_branch seed-ensemble,0.9868,0.9748,0.92,0.9605,0.0356
+branch_no_moddrop single,0.9793,0.976,0.918,0.9578,0.0345
+branch_no_moddrop seed-ensemble,0.988,0.9824,0.9179,0.9628,0.0389
+branch_aux_head single,0.9757,0.9614,0.9239,0.9537,0.0267
+branch_aux_head seed-ensemble,0.9816,0.9712,0.9285,0.9604,0.0281
+branch_aux_no_moddrop single,0.9887,0.97,0.9312,0.9633,0.0293
+branch_aux_no_moddrop seed-ensemble,0.9947,0.9752,0.9325,0.9675,0.0318
+gravity_inception single,0.9657,0.9776,0.9112,0.9515,0.0354
+gravity_inception seed-ensemble,0.9725,0.982,0.9115,0.9553,0.0383
+gravity_inception_moddrop single,0.9489,0.9566,0.88,0.9285,0.0422
+gravity_inception_moddrop seed-ensemble,0.9895,0.9739,0.9357,0.9664,0.0276
+gravity_inception_aux single,0.983,0.9671,0.9291,0.9597,0.0277
+gravity_inception_aux seed-ensemble,0.9925,0.9743,0.9378,0.9682,0.0279

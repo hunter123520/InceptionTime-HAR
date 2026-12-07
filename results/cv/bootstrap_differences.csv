@@ -1,0 +1,22 @@
+A,minus B,diff (pp),CI low,CI high,P(A > B)
+Hierarchical A->B (seed-ensembles),B seed-ensemble,2.0539,1.2341,3.1388,1.0
+gravity_branch seed-ensemble,B seed-ensemble,1.5506,0.4974,2.73,0.9986
+branch_no_moddrop seed-ensemble,B seed-ensemble,1.7546,0.6921,2.8095,0.9992
+branch_aux_head seed-ensemble,B seed-ensemble,1.537,0.9599,2.1905,1.0
+branch_aux_no_moddrop seed-ensemble,B seed-ensemble,2.2715,1.3436,3.3635,1.0
+gravity_inception seed-ensemble,B seed-ensemble,0.9657,-0.3774,2.1399,0.9222
+gravity_inception_moddrop seed-ensemble,B seed-ensemble,2.1491,1.2668,3.1497,1.0
+gravity_inception_aux seed-ensemble,B seed-ensemble,2.3395,1.4337,3.3865,1.0
+gravity_branch seed-ensemble,Hierarchical A->B (seed-ensembles),-0.5033,-1.2502,0.2066,0.0862
+branch_no_moddrop seed-ensemble,Hierarchical A->B (seed-ensembles),-0.2992,-1.3174,0.5828,0.28
+branch_aux_head seed-ensemble,Hierarchical A->B (seed-ensembles),-0.5169,-1.499,0.2487,0.1124
+branch_aux_no_moddrop seed-ensemble,Hierarchical A->B (seed-ensembles),0.2176,-0.2774,0.7755,0.7758
+gravity_inception seed-ensemble,Hierarchical A->B (seed-ensembles),-1.0881,-2.4917,0.1092,0.0374
+gravity_inception_moddrop seed-ensemble,Hierarchical A->B (seed-ensembles),0.0952,-0.2922,0.5198,0.6652
+gravity_inception_aux seed-ensemble,Hierarchical A->B (seed-ensembles),0.2856,-0.1825,0.8572,0.8474
+branch_no_moddrop seed-ensemble,gravity_branch seed-ensemble,0.204,-0.3566,0.7144,0.7708
+branch_aux_head seed-ensemble,branch_no_moddrop seed-ensemble,-0.2176,-0.9724,0.5782,0.283
+branch_aux_no_moddrop seed-ensemble,branch_aux_head seed-ensemble,0.7345,0.2564,1.4985,1.0
+gravity_inception seed-ensemble,branch_aux_no_moddrop seed-ensemble,-1.3058,-2.6433,-0.0959,0.0164
+gravity_inception_moddrop seed-ensemble,gravity_inception seed-ensemble,1.1834,0.0564,2.5404,0.9804
+gravity_inception_aux seed-ensemble,gravity_inception_moddrop seed-ensemble,0.1904,-0.19,0.6278,0.8004

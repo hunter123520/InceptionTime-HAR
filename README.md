@@ -1,47 +1,91 @@
-# InceptionTime on UCI HAR: Validation Study
+# InceptionTime on UCI HAR: Validation, Cross-Validation & Two-Stream Gravity Study
 
-Subject-disjoint validation study of [InceptionTime](https://github.com/hfawaz/InceptionTime) (Fawaz et al.) on the
+Subject-disjoint validation, 3-fold cross-validation, and two-stream gravity-branch experiments with [InceptionTime](https://github.com/hfawaz/InceptionTime) (Fawaz et al.) on the
 [UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones) dataset.
 
-This update separates training and validation strictly within the official UCI training split so the official test split is never used for validation or model selection, and evaluates:
-- **Unbiased subject-disjoint train/validation split** (zero subject overlap, train-only normalization)
+All experiments operate strictly within the official 21-subject UCI `train` split (7,352 windows) so the official UCI `test` split is never touched for validation, tuning, or model selection:
+- **Unbiased subject-disjoint splits** (zero subject overlap, train-fold-only z-score normalization)
 - **Separated sensor channels** across all 7 non-empty combinations of `total_acc`, `body_acc`, and `gyro`
-- **Multiple random seeds** per sensor combination (mean ± std and probability-averaged seed ensembles)
-- **Per-subject performance spread** across all held-out validation subjects and activities
-- **Static-pair ambiguity** (`SITTING` vs `STANDING`, contrasted with `WALKING_UPSTAIRS` vs `WALKING_DOWNSTAIRS`)
+- **Multiple random seeds & ensembles** (3-seed single-fold study + 10-seed × 3-fold cross-validation)
+- **Per-subject performance spread & gravity ablation** (isolating subject-specific phone tilt in `SITTING` vs `STANDING` vs gravity orientation in `LAYING`)
+- **Hierarchical routing & two-stream Gravity-Branch InceptionTime** fusing a `body_acc+gyro` motion backbone with an explicit gravity stream (`total_acc - body_acc`)
 
 ## Repository Structure
 
 ```text
 .
-├── Inceptiontime_HAR.ipynb                # full validation pipeline: split, training, evaluation, figures
+├── Inceptiontime_HAR.ipynb                # Fold-0 validation study: 7 sensor combos, per-subject spread, static-pair & gravity ablation
+├── Inceptiontime_HAR_CV.ipynb             # 3-fold subject-disjoint CV comparing baselines vs Hierarchical A->B routing
+├── Inceptiontime_HAR_Branch.ipynb         # 3-fold × 10-seed evaluation of two-stream Gravity-Branch InceptionTime variants & bootstrap CIs
+├── har_common.py                          # Shared setup, UCI loader, 3 subject-disjoint folds, baseline training & hierarchical/scoring helpers
+├── har_branch.py                          # Two-stream InceptionTime builder (MLP & Inception gravity branches, modality dropout, auxiliary head)
+├── Inceptiontime_HAR_Results.xlsx         # Spreadsheet summary of the initial 200-epoch baseline runs
 ├── results/
-│   ├── val/
-│   │   ├── <sensor_combo>/seed<id>/       # cached runs (best_model.keras, history.csv, df_metrics.csv, df_best_model.csv, y_pred.npy, test_duration.csv, epochs_loss.png)
-│   │   ├── figures/                       # exported summary & diagnostic plots
-│   │   ├── runs.csv                       # per-run accuracy and macro F1 (21 runs: 7 combos × 3 seeds)
-│   │   ├── summary.csv                    # per-combo mean ± std and seed-ensemble scores
-│   │   ├── per_subject_runs.csv           # per-run accuracy by validation subject
-│   │   ├── per_subject_mean.csv           # subject × sensor-combo mean accuracy table
-│   │   ├── per_subject_per_class_runs.csv # per-subject, per-activity recall across runs
-│   │   ├── static_pair_runs.csv           # SITTING vs STANDING metrics per run
-│   │   └── static_pair_summary.csv        # SITTING vs STANDING mean ± std per sensor combo
-│   └── inception_<sensor_combo>/          # earlier single-seed baseline runs (retained for reference)
+│   ├── val/                               # Fold-0 validation study (7 sensor combos, figures, summary CSVs, cached checkpoints)
+│   ├── cv/                                # 3-fold × 10-seed CV & branch study (y_pred.npy, history.csv, summary CSVs, figures; .keras/.h5 gitignored)
+│   └── inception_<sensor_combo>/          # Initial single-seed baseline runs (retained for reference)
 └── README.md
 ```
 
-## Validation Design & Anti-Bias Split
+> **Note:** Individual `.keras` / `.h5` checkpoints under `results/cv/` (~2.36 GB across 310 models) are excluded via `.gitignore` to stay within GitHub repository size limits. All evaluation predictions (`y_pred.npy`), training logs (`history.csv`), figures, and summary tables are tracked so every notebook analysis cell runs directly without retraining.
 
-- **Test split untouched**: Only `train/` from UCI HAR (21 subjects, 7,352 windows) is loaded in `Inceptiontime_HAR.ipynb`; the official UCI test set is never read.
-- **Subject-disjoint split**:
-  - **Train**: 14 subjects, **4,694 windows** (`WALKING`: 805, `WALKING_UPSTAIRS`: 686, `WALKING_DOWNSTAIRS`: 624, `SITTING`: 811, `STANDING`: 875, `LAYING`: 893)
-  - **Validation**: 7 held-out subjects (`23, 25, 26, 27, 28, 29, 30`; subject 24 belongs to UCI's test split), **2,658 windows** (`WALKING`: 421, `WALKING_UPSTAIRS`: 387, `WALKING_DOWNSTAIRS`: 362, `SITTING`: 475, `STANDING`: 499, `LAYING`: 514)
-- **Train-only normalization**: Per-channel z-score (`NORMALIZE = True`) is fitted strictly on the 14 training subjects and applied to the validation subjects.
-- **Training setup**: 200 epochs, batch size 64, InceptionTime default architecture on GPU (`NVIDIA GeForce RTX 3090`, TF 2.22.0 / Keras 3.14.1), evaluated across 3 random seeds (`53043`, `61334`, `91445`) per sensor combination (`best_model.keras` checkpoint selected by validation loss). Earlier CPU-cached runs for seeds `0, 1, 2` are also stored under `results/val/`.
+---
 
-## Results Summary (3 Random Seeds, 200 Epochs)
+## Part 1: 3-Fold Subject-Disjoint CV & Gravity-Branch Architecture (`Inceptiontime_HAR_CV.ipynb`, `Inceptiontime_HAR_Branch.ipynb`)
 
-### 1. Sensor Combinations & Multi-Seed Stability
+### Fold Design (`har_common.py`)
+
+All 21 UCI training subjects are partitioned into 3 disjoint validation folds (7 subjects each; 14 training subjects per fold):
+
+| Fold | Validation Subjects | Val Windows |
+|---:|---|---:|
+| 0 | `23, 25, 26, 27, 28, 29, 30` | 2,658 |
+| 1 | `1, 3, 5, 6, 7, 8, 11` | 2,220 |
+| 2 | `14, 15, 16, 17, 19, 21, 22` | 2,474 |
+
+### Why Two-Stream / Hierarchical Separation?
+
+In fold-0 gravity ablation (`Inceptiontime_HAR.ipynb`), replacing gravity in `total_acc` with the training-set mean drops `SITTING` recall from `0.871` to `0.388` and overall accuracy from `0.924` to `0.633`, while keeping gravity alone (`total_acc - body_acc`) already reaches `0.914` accuracy—meaning the 9-channel model (`A = total_acc+body_acc+gyro`) leans heavily on subject-specific gravity tilt, causing `SITTING` ↔ `STANDING` errors across unseen subjects. Conversely, the motion-only model (`B = body_acc+gyro`) generalizes strongly between `SITTING` and `STANDING` (`0.964` pair accuracy on fold 0) but loses gravity orientation needed for `LAYING`.
+
+Two solutions are evaluated across all 3 folds:
+1. **Hierarchical `A -> B`** (`har_common.py`): Model `A` (`total_acc+body_acc+gyro`) makes the initial prediction (preserving `LAYING` recall), and whenever `A` predicts `SITTING` or `STANDING`, Model `B` (`body_acc+gyro`) breaks the tie.
+2. **Two-Stream Gravity-Branch InceptionTime** (`har_branch.py`): A shared `body_acc+gyro` InceptionTime motion backbone fused before the classifier with a dedicated gravity branch (`total_acc - body_acc`), tested across 7 architectural ablations (`mlp` window-mean gravity vs `inception` 128-step gravity backbone, modality dropout `0.3` vs `0.0`, and motion-only auxiliary head `aux = 0.5` vs `0.0`).
+
+### 3-Fold × 10-Seed Results (`results/cv/mean_over_folds.csv` & `accuracy_per_fold.csv`)
+
+Evaluated over **10 random seeds** (`12235, 23146, 24559, 29842, 30573, 34208, 37701, 38721, 60421, 94935`) across all 3 folds (270 runs total, 200 epochs each):
+
+| Method | Fold 0 | Fold 1 | Fold 2 | Mean Acc | Macro F1 | `LAYING` | `SITTING` | `STANDING` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `gravity_inception_aux` (seed-ensemble) | 0.9925 | 0.9743 | **0.9378** | **0.9682** | **0.9670** | 0.9954 | 0.9358 | 0.9557 |
+| `branch_aux_no_moddrop` (seed-ensemble) | **0.9947** | 0.9752 | 0.9325 | 0.9675 | 0.9654 | **1.0000** | 0.9471 | 0.9529 |
+| `gravity_inception_moddrop` (seed-ensemble) | 0.9895 | 0.9739 | 0.9357 | 0.9664 | 0.9642 | **1.0000** | **0.9555** | 0.9390 |
+| `Hierarchical A->B` (seed-ensembles) | 0.9872 | 0.9730 | 0.9361 | 0.9654 | 0.9639 | **1.0000** | 0.9433 | 0.9546 |
+| `branch_aux_no_moddrop` (single model) | 0.9887 | 0.9700 | 0.9312 | 0.9633 | 0.9620 | 0.9958 | 0.9339 | 0.9488 |
+| `branch_no_moddrop` (seed-ensemble) | 0.9880 | **0.9824** | 0.9179 | 0.9628 | 0.9614 | **1.0000** | 0.9190 | **0.9594** |
+| `gravity_branch` (seed-ensemble) | 0.9868 | 0.9748 | 0.9200 | 0.9605 | 0.9593 | 0.9987 | 0.9031 | 0.9588 |
+| `gravity_inception_aux` (single model) | 0.9830 | 0.9671 | 0.9291 | 0.9597 | 0.9591 | 0.9817 | 0.9247 | 0.9486 |
+| `Hierarchical A->B` (single pair) | 0.9772 | 0.9677 | 0.9299 | 0.9583 | 0.9570 | 0.9913 | 0.9312 | 0.9464 |
+| `B seed-ensemble` (`body_acc+gyro`) | 0.9628 | 0.9545 | 0.9179 | 0.9451 | 0.9458 | 0.9143 | 0.9147 | 0.9415 |
+| `B single` (`body_acc+gyro`) | 0.9527 | 0.9439 | 0.9057 | 0.9341 | 0.9360 | 0.8918 | 0.8943 | 0.9308 |
+| `A single` (3 sensors) | 0.9308 | 0.9589 | 0.8591 | 0.9163 | 0.9198 | 0.9913 | 0.8224 | 0.8414 |
+
+**Key Takeaways (with 5,000-resample subject-level bootstrap CIs over the 21 subjects):**
+- Compared to `B seed-ensemble` (`0.9451`), `gravity_inception_aux seed-ensemble` improves accuracy by **+2.34 pp** (95% CI `[+1.43, +3.39]`), `branch_aux_no_moddrop seed-ensemble` by **+2.27 pp** (95% CI `[+1.34, +3.36]`), and `Hierarchical A->B (seed-ensembles)` by **+2.05 pp** (95% CI `[+1.23, +3.14]`).
+- For **single-model** deployment (no ensembling), `branch_aux_no_moddrop` achieves **0.9633** mean accuracy (`std = 0.0029` across the 10 seeds), beating single-seed `A` (`0.9163`), `B` (`0.9341`), and `Hierarchical A->B` (`0.9583`) while recovering `LAYING` recall (`0.9958`) and `SITTING`/`STANDING` accuracy (`0.9339` / `0.9488`).
+- Modality dropout (`0.3`) on the gravity branch without an auxiliary head hurts single-model seed stability (`0.9286`, `std = 0.0178` for `gravity_branch` vs `0.9633`, `std = 0.0029` for `branch_aux_no_moddrop`), whereas adding the motion-only auxiliary head stabilizes both MLP and Inception gravity branches.
+
+![Accuracy across folds for baselines, hierarchical routing, and gravity-branch models](results/cv/figures/branch_methods.png)
+
+![95% subject-level bootstrap accuracy differences](results/cv/figures/bootstrap_differences.png)
+
+---
+
+## Part 2: Fold-0 Sensor Combinations & Diagnostic Study (`Inceptiontime_HAR.ipynb`)
+
+Fold 0 (`train`: 14 subjects / 4,694 windows; `val`: 7 subjects `23, 25, 26, 27, 28, 29, 30` / 2,658 windows) across all 7 sensor combinations and 3 random seeds (`53043, 61334, 91445`, 200 epochs):
+
+### Sensor Combinations & Multi-Seed Stability
 
 | Sensor Combination | Channels | Val Acc (mean ± std) | Macro F1 (mean ± std) | Ensemble Acc | Ensemble F1 |
 |---|---:|---:|---:|---:|---:|
@@ -55,53 +99,17 @@ This update separates training and validation strictly within the official UCI t
 
 ![Per-seed validation accuracy across sensor combinations](results/val/figures/seeds_sensor_combos.png)
 
-> Averaging predicted class probabilities across the 3 seeds consistently improves both accuracy and macro F1 across all 7 sensor combinations.
+### Per-Subject Spread & Static-Pair Ambiguity (`SITTING` vs `STANDING`)
 
-### 2. Per-Subject Performance Spread
-
-Validation accuracy varies substantially across held-out subjects (`23`–`30`), showing strong inter-subject differences even with all 9 channels:
-
-| Sensor Combination | Subject Mean | Subject Std | Min (Worst Subject) | Max |
-|---|---:|---:|---:|---:|
-| `body_acc+gyro` | **0.9527** | **0.0408** | **0.8927** (subj 28) | 0.9855 |
-| `total_acc+gyro` | 0.9277 | 0.0703 | 0.8036 (subj 25) | **0.9991** |
-| `total_acc+body_acc+gyro` | 0.9245 | 0.0587 | 0.8460 (subj 25) | **0.9991** |
-| `total_acc+body_acc` | 0.9213 | 0.0533 | 0.8582 (subj 25) | 0.9929 |
-| `gyro` | 0.8923 | 0.0425 | 0.8325 (subj 28) | 0.9409 |
-| `total_acc` | 0.8920 | 0.0720 | 0.7840 (subj 25) | 0.9876 |
-| `body_acc` | 0.8736 | 0.0415 | 0.8240 (subj 25) | 0.9286 |
-
-Per-subject detail for `total_acc+body_acc+gyro` vs `body_acc+gyro` (mean over the 3 seeds):
-
-| Subject | Windows | `total_acc+body_acc+gyro` | `body_acc+gyro` | Key Bottleneck (`total_acc+body_acc+gyro`) |
-|---:|---:|---:|---:|---|
-| 23 | 372 | 0.8987 | 0.9812 | `STANDING` (0.711) & `SITTING` (0.740) |
-| 25 | 409 | 0.8460 | 0.8998 | `STANDING` (0.518), `WALKING_DOWNSTAIRS` (0.724) |
-| 26 | 392 | 0.9889 | 0.9838 | `SITTING` (0.970) |
-| 27 | 376 | 0.9991 | 0.9787 | `STANDING` (0.996) |
-| 28 | 382 | 0.8682 | 0.8927 | `SITTING` (0.477), `LAYING` (0.846) |
-| 29 | 344 | 0.9167 | 0.9855 | `STANDING` (0.559) |
-| 30 | 383 | 0.9539 | 0.9469 | `STANDING` (0.768) |
+- Validation accuracy varies sharply across held-out subjects (`0.8460` on subject 25 and `0.8682` on subject 28 vs `0.9991` on subject 27 for `total_acc+body_acc+gyro`). `body_acc+gyro` achieves both the highest per-subject mean (`0.9527`) and tightest spread (`std = 0.0408`).
+- For `total_acc+body_acc+gyro`, `SITTING` ↔ `STANDING` accounts for **80.8% ± 17.1%** of all errors (`pair accuracy = 83.5% ± 1.5%`, `AUC = 0.892 ± 0.008`). By contrast, `body_acc+gyro` separates them cleanly (`pair accuracy = 96.4% ± 0.4%`, `AUC = 0.997 ± 0.001`, `19.9% ± 3.5%` of errors).
+- Dynamic stair classes (`WALKING_UPSTAIRS` vs `WALKING_DOWNSTAIRS`) achieve **1.000 ± 0.000** pairwise AUC across all 7 sensor combinations.
 
 ![Per-subject validation accuracy heatmap and boxplot](results/val/figures/per_subject.png)
 
-### 3. Static-Pair Ambiguity (`SITTING` vs `STANDING`)
-
-Confusing `SITTING` and `STANDING` dominates validation errors whenever `total_acc` is included, whereas `body_acc+gyro` separates those two classes much more cleanly under subject-disjoint evaluation (at the cost of higher `LAYING` error on subjects 25 and 28 where gravity orientation helps):
-
-| Sensor Combination | `SITTING → STANDING` (%) | `STANDING → SITTING` (%) | Pair Accuracy (%) | Share of All Errors (%) | Separability (AUC) |
-|---|---:|---:|---:|---:|---:|
-| `body_acc+gyro` | **2.6 ± 1.5** | **2.7 ± 0.8** | **96.4 ± 0.4** | 19.9 ± 3.5 | **0.997 ± 0.001** |
-| `gyro` | 4.2 ± 0.6 | 4.0 ± 0.9 | 88.0 ± 0.8 | 13.8 ± 1.0 | 0.988 ± 0.002 |
-| `total_acc+gyro` | 11.6 ± 1.7 | 17.1 ± 1.6 | 85.6 ± 1.4 | 73.9 ± 12.6 | 0.910 ± 0.004 |
-| `total_acc+body_acc+gyro` | 12.9 ± 1.3 | 19.8 ± 2.0 | 83.5 ± 1.5 | 80.8 ± 17.1 | 0.892 ± 0.008 |
-| `total_acc+body_acc` | 14.2 ± 0.3 | 22.5 ± 1.2 | 81.5 ± 0.5 | 86.2 ± 8.9 | 0.869 ± 0.022 |
-| `total_acc` | 17.9 ± 6.4 | 21.6 ± 1.3 | 80.2 ± 3.5 | 67.7 ± 13.5 | 0.873 ± 0.013 |
-| `body_acc` | 21.0 ± 9.0 | 22.4 ± 5.7 | 74.6 ± 1.1 | 62.5 ± 2.1 | 0.854 ± 0.016 |
-
-By comparison, dynamic stair classes (`WALKING_UPSTAIRS` vs `WALKING_DOWNSTAIRS`) achieve **1.000 ± 0.000** pairwise AUC across all 7 sensor combinations (`0.0%` pairwise cross-confusion on `total_acc+body_acc+gyro`).
-
 ![Confusion matrix and SITTING vs STANDING ambiguity distributions](results/val/figures/static_pair.png)
+
+---
 
 ## Usage
 
@@ -109,17 +117,21 @@ By comparison, dynamic stair classes (`WALKING_UPSTAIRS` vs `WALKING_DOWNSTAIRS`
 pip install tensorflow numpy pandas matplotlib scikit-learn jupyter
 ```
 
-1. Place `human_activity_recognition_using_smartphones.zip` next to `Inceptiontime_HAR.ipynb` (or let the notebook download it automatically from UCI).
-2. Open `Inceptiontime_HAR.ipynb` and run all cells. Cached runs under `results/val/` are skipped automatically when `FORCE_RERUN = False`.
+1. Place `human_activity_recognition_using_smartphones.zip` in the repo root (or let `har_common.load_data()` / the notebooks download it automatically from UCI).
+2. Run any of the three notebooks:
+   - `Inceptiontime_HAR.ipynb` — fold-0 7-combo sensor ablation, per-subject breakdown, and gravity ablation
+   - `Inceptiontime_HAR_CV.ipynb` — 3-fold subject-disjoint CV (baselines + hierarchical routing)
+   - `Inceptiontime_HAR_Branch.ipynb` — 3-fold × 10-seed two-stream Gravity-Branch InceptionTime experiments & bootstrap intervals
+3. Cached runs are skipped automatically via `y_pred.npy` lookup (`har_common.pred_path`).
 
-Load any saved validation model:
+Load a fold-0 saved validation model:
 
 ```python
 import keras
 model = keras.models.load_model("results/val/body_acc+gyro/seed61334/best_model.keras")
 ```
 
-Note: Models expect `(N, 128, C)` inputs with the exact channel ordering (`total_acc`, `body_acc`, `gyro` in `x, y, z` order) and z-score normalization computed from the training subjects.
+Note: Models expect `(N, 128, C)` inputs with the exact channel ordering (`total_acc`, `body_acc`, `gyro` in `x, y, z` order) and z-score normalization computed strictly from the training fold subjects.
 
 ## Reference
 
