@@ -24,6 +24,7 @@ All experiments operate strictly within the official 21-subject UCI `train` spli
 │   ├── val/                               # Fold-0 validation study (7 sensor combos, figures, summary CSVs, cached checkpoints)
 │   ├── cv/                                # 3-fold × 10-seed CV & branch study (best_model.keras, y_pred.npy, history.csv, summary CSVs, figures)
 │   └── inception_<sensor_combo>/          # Initial single-seed baseline runs (retained for reference)
+├── Arch.png                               # Two-stream Gravity-Branch InceptionTime architecture diagram
 └── README.md
 ```
 
@@ -48,6 +49,8 @@ In fold-0 gravity ablation (`Inceptiontime_HAR.ipynb`), replacing gravity in `to
 Two solutions are evaluated across all 3 folds:
 1. **Hierarchical `A -> B`** (`har_common.py`): Model `A` (`total_acc+body_acc+gyro`) makes the initial prediction (preserving `LAYING` recall), and whenever `A` predicts `SITTING` or `STANDING`, Model `B` (`body_acc+gyro`) breaks the tie.
 2. **Two-Stream Gravity-Branch InceptionTime** (`har_branch.py`): A shared `body_acc+gyro` InceptionTime motion backbone fused before the classifier with a dedicated gravity branch (`total_acc - body_acc`), tested across 7 architectural ablations (`mlp` window-mean gravity vs `inception` 128-step gravity backbone, modality dropout `0.3` vs `0.0`, and motion-only auxiliary head `aux = 0.5` vs `0.0`).
+
+![Two-Stream Gravity-Branch InceptionTime Architecture](Arch.png)
 
 ### 3-Fold × 10-Seed Results (`results/cv/mean_over_folds.csv` & `accuracy_per_fold.csv`)
 
